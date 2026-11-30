@@ -38,6 +38,20 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+// the Windows CRT has no POSIX setenv/unsetenv
+static int setenv(const char * name, const char * value, int overwrite) {
+    if (!overwrite && std::getenv(name)) {
+        return 0;
+    }
+    return _putenv_s(name, value);
+}
+
+static int unsetenv(const char * name) {
+    return _putenv_s(name, ""); // an empty value removes the variable
+}
+#endif
+
 static std::map<std::string, std::vector<float>> trace_values;
 
 static bool trace_node(ggml_tensor * tensor, bool ask, void *) {
@@ -774,7 +788,7 @@ static int run_runtime_ab(const std::string & model_path, const char * backend =
                         auto & dp   = common_speculative_get_draft_params(spec, 0);
                         dp.drafting = true;
                         dp.n_max    = -1;
-                        dp.n_past   = 6;
+                        dp.pos0     = 6;
                         dp.id_last  = tokens[0];
                         dp.result   = &ids;
                         common_speculative_draft(spec);
@@ -1032,7 +1046,7 @@ static int run_prefix_ab(const std::string & model_path, const char * backend = 
                         auto & dp   = common_speculative_get_draft_params(spec, 0);
                         dp.drafting = true;
                         dp.n_max    = keep;
-                        dp.n_past   = 6;
+                        dp.pos0     = 6;
                         dp.id_last  = tokens[0];
                         dp.result   = &ids;
                         common_speculative_draft(spec);
@@ -1126,7 +1140,7 @@ static int run_prefix_ab(const std::string & model_path, const char * backend = 
         auto &                   dp = common_speculative_get_draft_params(spec, 0);
         dp.drafting                 = true;
         dp.n_max                    = keep;
-        dp.n_past                   = 6;
+        dp.pos0                     = 6;
         dp.id_last                  = tokens[0];
         dp.result                   = &ids;
         if (mode == "changed-after-init") {
